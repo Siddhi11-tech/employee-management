@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Management System</title>
+
+    <!-- linking CSS file -->
+    <link rel="stylesheet" href="emp.css">
+</head>
+<body>
+
+    <!-- Main wrapper -->
+    <div class="wrap">
+
+        <!-- Header section -->
+        <div class="hero">
+            <h1>Employee Management System</h1>
+
+            <!-- Showing total employees -->
+            <div class="pill">Total Employees: <span id="empCount">0</span></div>
+        </div>
+
+        <!-- Search + Add button section -->
+        <div class="controls">
+
+            <!-- search bar -->
+            <div class="search">
+                <span class="icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="Search employees...">
+            </div>
+
+            <!-- button to add new employee -->
+            <button class="add-btn" onclick="openAddModal()">+ Add Employee</button>
+        </div>
+
+        <!-- Table Section -->
+        <div class="table-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>EMPLOYEE ID</th>
+                        <th>NAME</th>
+                        <th>MANAGER</th>
+                        <th>DEPARTMENT</th>
+                        <th>SALARY (₹)</th>
+                        <th>ACTIONS</th>
+                    </tr>
+                </thead>
+
+                <!-- table body where JS adds rows -->
+                <tbody id="empTableBody"></tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- ADD / EDIT MODAL , modal is nornally a pop-up  that will apperas on top of the page -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+
+            <h2 id="modalTitle">Add Employee</h2>
+
+            <!-- input boxes -->
+            <input type="text" id="empID" placeholder="Employee ID">
+            <input type="text" id="empName" placeholder="Name">
+            <input type="text" id="empManager" placeholder="Manager">
+            <input type="text" id="empDept" placeholder="Department">
+            <input type="number" id="empSalary" placeholder="Salary">
+
+            <!-- Save button -->
+            <button onclick="saveEmployee()">Save</button>
+
+            <!-- close modal -->
+            <button class="close" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- DETAILS MODAL -->
+    <div id="detailsModal" class="modal">
+        <div class="modal-content">
+            <h2>Employee Details</h2>
+
+            <!-- showing selected employee details -->
+            <p><strong>ID:</strong> <span id="d_id"></span></p>
+            <p><strong>Name:</strong> <span id="d_name"></span></p>
+            <p><strong>Manager:</strong> <span id="d_manager"></span></p>
+            <p><strong>Department:</strong> <span id="d_dept"></span></p>
+            <p><strong>Salary:</strong> ₹<span id="d_salary"></span></p>
+
+            <!-- close button -->
+            <button class="close" onclick="closeDetails()">Close</button>
+        </div>
+    </div>
+
+    <!-- DELETE CONFIRMATION MODAL -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content">
+
+            <h2>Delete Employee?</h2>
+            <p>Are you sure you want to delete this employee?</p>
+
+            <!-- Delete yes -->
+            <button id="confirmDeleteBtn">Yes, Delete</button>
+
+            <!-- cancel -->
+            <button class="close" onclick="closeDelete()">Cancel</button>
+        </div>
+    </div>
+
+
+    <script>
+        // getting saved data from localStorage OR empty array
+let employees = JSON.parse(localStorage.getItem("employees")) || [];
+
+// for editing
+let currentEditID = null;
+
+// for deleting
+let deleteID = null;
+
+// selecting HTML elements
+const tableBody = document.getElementById("empTableBody");
+const empCount = document.getElementById("empCount");
+const modal = document.getElementById("modal");
+const searchInput = document.getElementById("searchInput");
+const detailsModal = document.getElementById("detailsModal");
+const deleteModal = document.getElementById("deleteModal");
+
+// function to save data to localStorage
+const saveToStorage = () => {
+    localStorage.setItem("employees", JSON.stringify(employees));
+};
+
+// function to load employees in table
+const loadTable = (data) => {
+    tableBody.innerHTML = ""; // clear old rows
+
+    // loop through employees
+    for (let emp of data) {
+        tableBody.innerHTML += `
+        <tr>
+            <td>${emp.id}</td>
+            <td>${emp.name}</td>
+            <td>${emp.manager}</td>
+            <td>${emp.dept}</td>
+            <td>₹${emp.salary.toLocaleString()}</td>
+
+            <td>
+                <!-- buttons -->
+                <button class="details-btn" onclick="showDetails('${emp.id}')">Details</button>
+                <button class="edit-btn" onclick="openEdit('${emp.id}')">Edit</button>
+                <button class="delete-btn" onclick="deleteEmp('${emp.id}')">Delete</button>
+            </td>
+        </tr>
+        `;
+    }
+
+    // show total count
+    empCount.innerText = data.length;
+};
+
+// open add employee modal
+const openAddModal = () => {
+    currentEditID = null; // no editing now
+    document.getElementById("modalTitle").innerText = "Add Employee";
+
+    // clear input fields
+    empID.value = "";
+    empName.value = "";
+    empManager.value = "";
+    empDept.value = "";
+    empSalary.value = "";
+
+    modal.style.display = "flex"; // show modal
+};
+
+// open edit modal with old data
+const openEdit = (id) => {
+    const emp = employees.find(e => e.id === id);
+
+    if (!emp) return;
+
+    currentEditID = id; // store id for update
+
+    document.getElementById("modalTitle").innerText = "Edit Employee";
+
+    // filling old values
+    empID.value = emp.id;
+    empName.value = emp.name;
+    empManager.value = emp.manager;
+    empDept.value = emp.dept;
+    empSalary.value = emp.salary;
+
+    modal.style.display = "flex"; // show modal
+};
+
+// add or edit employee
+const saveEmployee = () => {
+
+    // taking values from input boxes
+    const id = empID.value.trim();
+    const name = empName.value.trim();
+    const manager = empManager.value.trim();
+    const dept = empDept.value.trim();
+    const salary = Number(empSalary.value);
+
+    // check empty
+    if (!id || !name || !manager || !dept || !salary) {
+        alert("Please fill all fields");
+        return;
+    }
+
+    // editing existing employee
+    if (currentEditID) {
+        employees = employees.map(emp =>
+        // here the ternary operatoe used if emp id is matchess curretneditid then replace that employee detail with new details.
+            emp.id === currentEditID ? { id, name, manager, dept, salary } : emp
+        );
+    } 
+    else {
+        // adding new employee
+        employees.push({ id, name, manager, dept, salary });
+    }
+
+    // save & refresh
+    saveToStorage();
+    closeModal();
+    loadTable(employees);
+};
+
+// opening delete confirmation popup
+const deleteEmp = (id) => {
+    deleteID = id; // storing which one to delete
+    deleteModal.style.display = "flex";
+};
+
+// when clicking YES in delete popup
+// here if user clicks yess it will remove that employee details 
+document.getElementById("confirmDeleteBtn").onclick = () => {
+    employees = employees.filter(emp => emp.id !== deleteID);
+    saveToStorage();
+    loadTable(employees);
+    closeDelete();
+};
+
+// show details modal
+const showDetails = (id) => {
+    const emp = employees.find(e => e.id === id);
+
+    if (!emp) return;
+
+    // filling details text
+    document.getElementById("d_id").innerText = emp.id;
+    document.getElementById("d_name").innerText = emp.name;
+    document.getElementById("d_manager").innerText = emp.manager;
+    document.getElementById("d_dept").innerText = emp.dept;
+    document.getElementById("d_salary").innerText = emp.salary.toLocaleString(); // uses tolocaltring for salary formattting eg 5000 -> 50,000
+    detailsModal.style.display = "flex"; // show modal
+};
+
+// close all popups
+const closeModal = () => modal.style.display = "none";
+const closeDetails = () => detailsModal.style.display = "none";
+const closeDelete = () => deleteModal.style.display = "none";
+
+// search filter
+searchInput.addEventListener("input", () => {
+    const s = searchInput.value.toLowerCase();
+
+    // filter based on input
+    const filtered = employees.filter(e => // this keeps only the employess that mateches the search text , for each employee e,
+        e.name.toLowerCase().includes(s) ||
+        e.id.toLowerCase().includes(s) ||
+        e.manager.toLowerCase().includes(s) ||
+        e.dept.toLowerCase().includes(s)
+    );
+
+    loadTable(filtered); // shows the emp that matches the search the text.
+});
+
+// load table on page open
+window.onload = () => loadTable(employees); //After the webpage is fully loaded,  it will show the employee list in the table.
+
+    </script>
+
+</body>
+</html>
